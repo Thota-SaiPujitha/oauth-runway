@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'runway-'));
 const { isPrivateIp, checkUrl } = await import('../lib/net.js');
-const { htmlToText, fetchPage, realPages } = await import('../lib/page.js');
+const { htmlToText, fetchPage, realPages, findDocs } = await import('../lib/page.js');
 const { quoteFound, checkClaim, urlKey, readLaunchPage } = await import('../lib/evidence.js');
 const { validateGuide, routeLevel, toCalendarDays } = await import('../lib/schema.js');
 const { probeOAuth, attemptRegistration, siteName } = await import('../lib/probe.js');
@@ -171,7 +171,7 @@ test('a full guide is reused, and a thinner rerun never replaces it', async () =
 test('no wait-time verdict without opening a review page, and bad formatting does not use up the research pass', async () => {
   const P = o => new Map(Object.entries(o));
   assert.ok(!readLaunchPage(P({ 'developers.zoom.us/docs/integrations/create': 'x', 'marketplace.zoom.us/docs': 'x', 'marketplace.zoom.us': 'x' })));
-  assert.ok(readLaunchPage(P({ 'developers.zoom.us/docs/distribute/app-review-process': 'x' }))); assert.ok(readLaunchPage(P({ 'support.x.com/a/123': 'The verification process can take weeks' })));
+  assert.ok(!readLaunchPage(P({ 'developers.zoom.us/docs/distribute/llms.txt': 'x' }))); assert.ok(readLaunchPage(P({ 'developers.zoom.us/docs/distribute/app-review-process': 'x' }))); assert.ok(readLaunchPage(P({ 'support.x.com/a/123': 'The verification process can take weeks' })));
   const docs = http.createServer((q, s) => { s.setHeader('content-type', 'text/html'); s.end('<p>' + 'Create an OAuth app. '.repeat(40) + '</p><a href="/distribute/app-review">App review</a>'); }), p = await listen(docs);
   const g = structuredClone(lib.find(x => x.app === 'Gmail')); g.app = 'Delta'; g.claims.forEach(c => { c.basis = 'documented'; c.source_url = p + '/oauth'; c.quote = 'Create an OAuth app.'; });
   g.routes.at(-1).wait_note = 'Delta does not publish a review time.'; const broken = structuredClone(g); delete broken.steps;
@@ -180,7 +180,7 @@ test('no wait-time verdict without opening a review page, and bad formatting doe
   const model = http.createServer((q, s) => { let b = ''; q.on('data', d => b += d); q.on('end', () => { seen.push(JSON.parse(b)); s.end(JSON.stringify(script[seen.length - 1])); }); }), baseUrl = await listen(model);
   const r = await investigate('delta', () => {}, { provider: 'anthropic', apiKey: 'k', baseUrl, net });
   const back = JSON.stringify(seen[3].messages.at(-1)); assert.match(back, /have not opened any page about review/); assert.match(back, /distribute\/app-review/);
-  assert.ok(r.guide.meta.launch_unread); assert.match(r.guide.routes.at(-1).wait_note, /^Unknown/); assert.ok(r.guide.routes.at(-1).wait_unresearched);
+  assert.ok(r.guide.meta.launch_unread); assert.match(r.guide.routes.at(-1).wait_note, /^Unknown/); assert.match(r.guide.headline, /not known yet/); assert.ok(r.guide.routes.filter(x => x.gate !== 'none').every(x => x.wait_days === null)); assert.ok(r.guide.routes.at(-1).wait_unresearched);
   docs.close(); model.close();
 });
 
@@ -189,9 +189,16 @@ test('a guessed address leads to real pages for both setup and review', async ()
   const site = http.createServer((q, s) => {
     if (kind === 'llms' && q.url === '/llms.txt') return s.end('# Docs\n- [OAuth apps](/docs/oauth.md)\n- [App review process](/docs/distribute/review.md)\n- [Beta sharing](/docs/beta.md)\n- [Company news](/news)');
     if (kind === 'map' && q.url === '/sitemap.xml') return s.end('<urlset><url><loc>https://x.com/docs/oauth</loc></url><url><loc>https://x.com/docs/submit</loc></url><url><loc>https://x.com/docs/api</loc></url></urlset>');
+    if (kind === 'nested') {
+      if (q.url === '/llms.txt') return s.end('- [User OAuth](/docs/oauth/llms.txt): 11 pages.\n- [App Distribution](/docs/distribute/llms.txt): 42 pages.\n- [Video SDK](/docs/video/llms.txt): 302 pages.');
+      if (q.url === '/docs/oauth/llms.txt') return s.end('- [Create an OAuth app](/docs/oauth/create)');
+      if (q.url === '/docs/distribute/llms.txt') return s.end('- [App Review Process](/docs/distribute/app-review-process)\n- [Sharing beta apps](/docs/distribute/sharing-beta)');
+    }
     s.statusCode = 404; s.end('no');
   }), p = await listen(site);
   const got = await realPages(p + '/docs/guess', net); assert.deepEqual(got.map(l => l.label), ['OAuth apps', 'App review process', 'Beta sharing']); assert.equal(got[0].url, p + '/docs/oauth.md');
+  assert.equal((await findDocs(['http://127.0.0.1:1', p], net)).length, 3);
   kind = 'map'; assert.deepEqual((await realPages(p + '/x', net)).map(l => l.url), ['https://x.com/docs/oauth', 'https://x.com/docs/submit', 'https://x.com/docs/api']);
+  kind = 'nested'; assert.deepEqual((await realPages(p + '/x', net)).map(l => new URL(l.url).pathname), ['/docs/oauth/create', '/docs/distribute/app-review-process', '/docs/distribute/sharing-beta']);
   kind = 'none'; assert.deepEqual(await realPages(p + '/x', net), []); site.close();
 });

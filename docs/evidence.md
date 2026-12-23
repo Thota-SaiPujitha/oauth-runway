@@ -77,3 +77,5 @@ The deployed agent wrote a guide in about 2 minutes on the smallest fallback mod
 - **Second bug found:** a badly formatted guide used up the single chance to be sent back for better evidence. Formatting errors no longer count.
 
 **Second Zoom run.** The agent invented page addresses and got at least four 404 errors before finding real pages. After a missing page it now receives real addresses from the site's own index (llms.txt, sitemap or home page), covering both setup and review. This is covered by a test and has not been confirmed on a live run yet.
+
+That run finished after 7 minutes with 1 tested claim and none documented. The red "Approval was not researched" note appeared as intended, but the headline still said review "takes several weeks", which nothing supported. If no review page was read, the code now replaces the headline and removes every waiting time. The agent also receives a list of real documentation pages at the start, instead of only after a wrong guess.
