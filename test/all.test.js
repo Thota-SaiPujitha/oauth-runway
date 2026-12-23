@@ -141,3 +141,18 @@ test('a product is recognised across domain endings', () => {
   assert.equal(siteName('notion.so').name, siteName('developers.notion.com').name); assert.equal(siteName('developers.notion.com').base, 'notion.com');
   assert.equal(siteName('https://api.shop.co.uk/x').base, 'shop.co.uk'); assert.notEqual(siteName('medium.com').name, siteName('notion.so').name);
 });
+
+test('a silent or overloaded Gemini model is replaced, and total silence gives a clear error', async () => {
+  let mode = 'mixed'; const tried = [];
+  const api = http.createServer((q, s) => { q.resume(); q.on('end', () => {
+    const m = q.url.match(/models\/([^:]+)/)[1]; tried.push(m);
+    if (mode === 'silent' || m === 'gemini-3.5-flash') return; // never answers
+    if (m === 'gemini-2.5-flash') { s.writeHead(503); return s.end('{"error":{"message":"overloaded"}}'); }
+    s.setHeader('content-type', 'application/json');
+    s.end(JSON.stringify({ candidates: [{ content: { parts: [{ functionCall: { name: 'cannot_identify', args: { reason: 'Test', did_you_mean: [] } } }] } }] }));
+  }); }), baseUrl = await listen(api), events = [], cfg = { provider: 'gemini', apiKey: 'k', baseUrl, net, waitScale: 0.001, timeoutScale: 0.005 };
+  assert.equal((await investigate('x', e => events.push(e), cfg)).status, 'unidentified');
+  assert.equal(tried.at(-1), 'gemini-3.1-flash-lite'); assert.equal(tried.filter(m => m === 'gemini-3.5-flash').length, 1); assert.ok(events.some(e => /slow to answer/.test(e.text)));
+  mode = 'silent'; await assert.rejects(investigate('x', () => {}, cfg), /very slow right now/);
+  api.closeAllConnections(); api.close();
+});
