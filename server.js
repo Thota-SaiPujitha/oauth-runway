@@ -7,7 +7,7 @@ import { investigate, provider } from './lib/agent.js';
 import { getGuide, listGuides, saveLive } from './lib/store.js';
 import { toMarkdown, toBrief } from './lib/markdown.js';
 import { composioFacts } from './lib/composio.js';
-import { slugify, routeLevel } from './lib/schema.js';
+import { slugify, routeLevel, thinSpots } from './lib/schema.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
@@ -42,7 +42,9 @@ export function createServer(opts = {}) {
         // A curated guide is never overwritten by a live run.
         const curated = await getGuide(r.guide.slug);
         if (curated && curated.meta.origin !== 'live') r.guide.slug = `${r.guide.slug.slice(0, 55)}-live`;
-        await saveLive(r.guide); emit({ type: 'done', slug: r.guide.slug });
+        const before = curated?.meta.origin === 'live' ? curated : null;
+        if (before && thinSpots(r.guide).length && !thinSpots(before).length) emit({ type: 'check', text: 'This run found less than the earlier guide, so the earlier one was kept' });
+        else await saveLive(r.guide); emit({ type: 'done', slug: r.guide.slug });
       } else emit({ type: 'unidentified', text: r.reason, did_you_mean: r.did_you_mean });
     }).catch(e => { console.error('job failed', query, e.message); emit({ type: 'error', text: e.message }); })
       .finally(() => { job.done = true; job.listeners.forEach(f => f()); setTimeout(() => jobs.delete(job.id), 30 * 60_000).unref(); });
@@ -63,13 +65,16 @@ export function createServer(opts = {}) {
       let m;
       if ((m = p.match(/^\/api\/guides\/([a-z0-9-]+)$/))) {
         const g = await getGuide(m[1]); if (!g) return json(res, 404, { error: 'No guide here.' });
-        return json(res, 200, { ...g, routes: g.routes.map(r => ({ ...r, level: routeLevel(r) })), brief: toBrief(g, origin) });
+        return json(res, 200, { ...g, routes: g.routes.map(r => ({ ...r, level: routeLevel(r) })), thin: g.meta.origin === 'live' && thinSpots(g).length > 0, brief: toBrief(g, origin) });
       }
       if (p === '/api/investigations' && req.method === 'POST') {
         if (!live()) return json(res, 503, { error: 'Live investigation is off on this server because no GEMINI_API_KEY or ANTHROPIC_API_KEY is set. The library still works.' });
         let body; try { body = JSON.parse(await readBody(req)); } catch { return json(res, 400, { error: 'Send JSON with a "query".' }); }
         const q = String(body?.query ?? '').replace(/[\u0000-\u001f]/g, ' ').trim();
         if (q.length < 2 || q.length > 120) return json(res, 400, { error: 'Enter an app name or website, up to 120 characters.' });
+        // A recent, complete guide is reused, which saves quota. "Investigate again" asks for a new run.
+        const kept = body.refresh === true ? null : await getGuide(slugify(q));
+        if (kept && (kept.meta.origin !== 'live' || (Date.now() - Date.parse(kept.meta.generated_at) < 7 * 86_400_000 && !thinSpots(kept).length))) return json(res, 200, { slug: kept.slug });
         const same = [...jobs.values()].find(j => !j.done && j.key && j.key === slugify(q)); if (same) return json(res, 200, { id: same.id });
         const no = allow(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim());
         return no ? json(res, 429, { error: no }) : json(res, 202, { id: start(q).id });

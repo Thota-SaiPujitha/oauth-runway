@@ -45,3 +45,8 @@ Problems found and fixed:
 
 - **Business days shown as calendar days.** The note said "5 to 10 business days" while the chart used 5 to 10 days. A matching quote did not catch this, because the quote was right and the number derived from it was not. Code now converts it to 7 to 14.
 - **Live check on the wrong domain.** The agent checked notion.so, but the developer site is on notion.com. It now also checks the domain where it finds a product's docs. This fix has not been run live yet.
+
+## Later Notion runs, same day
+
+- **No answer.** One run failed because Gemini did not answer the first request within 3 minutes. The agent now retries and moves to another free model.
+- **True but thin.** The next run published only 3 claims and left out the Marketplace route. Every quote was real, so the evidence check passed it. Thin guides are now sent back once for more research, labelled if they stay short, and never replace a fuller guide.

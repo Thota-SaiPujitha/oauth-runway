@@ -115,7 +115,7 @@ test('the same investigation runs on Gemini: quota pause, model fallback, search
   const g = structuredClone(lib.find(x => x.app === 'GitHub')); g.app = 'Beta App';
   g.claims = [{ id: 'c1', text: 'Review: five days.', basis: 'documented', source_url: p + '/docs', quote: 'takes up to five business days', probe_id: '' }];
   const fc = (name, args, extra) => ({ candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ functionCall: { name, args, id: 'n' + name }, thoughtSignature: 'SIG', ...extra }] } }] });
-  const script = [fc('web_search', { query: 'beta oauth' }), fc('fetch_page', { url: p + '/docs' }), fc('publish_guide', g)], main = []; let limited = 0;
+  const script = [fc('web_search', { query: 'beta oauth' }), fc('fetch_page', { url: p + '/docs' }), fc('publish_guide', g), fc('publish_guide', g)], main = []; let limited = 0;
   const api = http.createServer((q, s) => { let b = ''; q.on('data', d => b += d); q.on('end', () => {
     const body = JSON.parse(b), send = (c, o) => { s.writeHead(c, { 'content-type': 'application/json' }); s.end(JSON.stringify(o)); };
     assert.equal(q.headers['x-goog-api-key'], 'k'); assert.ok(!q.url.includes('key='));
@@ -125,7 +125,7 @@ test('the same investigation runs on Gemini: quota pause, model fallback, search
     main.push(body); send(200, script[main.length - 1]);
   }); }), baseUrl = await listen(api), events = [];
   const r = await investigate('beta', e => events.push(e), { provider: 'gemini', apiKey: 'k', baseUrl, net, waitScale: 0.001 });
-  assert.equal(r.status, 'published'); assert.equal(r.guide.meta.model, 'gemini-2.5-flash'); assert.equal(r.guide.claims[0].basis, 'documented');
+  assert.equal(r.status, 'published'); assert.equal(r.guide.meta.model, 'gemini-2.5-flash'); assert.match(JSON.stringify(main[3].contents.at(-1)), /only 1 claims are backed/); assert.ok(events.some(e => /too thin/.test(e.text))); assert.equal(r.guide.claims[0].basis, 'documented');
   assert.ok(events.some(e => e.type === 'wait')); assert.equal(main[1].contents[1].parts[0].thoughtSignature, 'SIG');
   assert.deepEqual(Object.keys(main[1].contents[2].parts[0].functionResponse).sort(), ['id', 'name', 'response']);
   docs.close(); api.close();
@@ -155,4 +155,15 @@ test('a silent or overloaded Gemini model is replaced, and total silence gives a
   assert.equal(tried.at(-1), 'gemini-3.1-flash-lite'); assert.equal(tried.filter(m => m === 'gemini-3.5-flash').length, 1); assert.ok(events.some(e => /slow to answer/.test(e.text)));
   mode = 'silent'; await assert.rejects(investigate('x', () => {}, cfg), /very slow right now/);
   api.closeAllConnections(); api.close();
+});
+
+test('a full guide is reused, and a thinner rerun never replaces it', async () => {
+  const full = structuredClone(lib.find(x => x.app === 'Gmail')); full.app = 'Gamma'; full.slug = 'gamma'; full.meta = { origin: 'live', query: 'gamma', generated_at: new Date().toISOString(), pages_read: [] };
+  const thin = structuredClone(full); thin.claims = thin.claims.slice(0, 2); let next = full, runs = 0;
+  const app = createServer({ live: true, investigate: async () => { runs++; return { status: 'published', guide: structuredClone(next) }; } }), url = await listen(app);
+  const go = async b => { const r = await (await fetch(url + '/api/investigations', { method: 'POST', body: JSON.stringify(b) })).json(); if (r.id) r.log = await (await fetch(`${url}/api/investigations/${r.id}/events`)).text(); return r; };
+  await go({ query: 'gamma' }); assert.equal((await go({ query: 'gamma' })).slug, 'gamma'); assert.equal(runs, 1);
+  next = thin; assert.match((await go({ query: 'gamma', refresh: true })).log, /earlier one was kept/); assert.equal(runs, 2);
+  assert.equal((await (await fetch(url + '/api/guides/gamma')).json()).claims.length, full.claims.length);
+  assert.equal((await go({ query: 'slack' })).slug, 'slack'); app.close();
 });
