@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'runway-'));
 const { isPrivateIp, checkUrl } = await import('../lib/net.js');
-const { htmlToText, fetchPage } = await import('../lib/page.js');
+const { htmlToText, fetchPage, realPages } = await import('../lib/page.js');
 const { quoteFound, checkClaim, urlKey, readLaunchPage } = await import('../lib/evidence.js');
 const { validateGuide, routeLevel, toCalendarDays } = await import('../lib/schema.js');
 const { probeOAuth, attemptRegistration, siteName } = await import('../lib/probe.js');
@@ -182,4 +182,16 @@ test('no wait-time verdict without opening a review page, and bad formatting doe
   const back = JSON.stringify(seen[3].messages.at(-1)); assert.match(back, /have not opened any page about review/); assert.match(back, /distribute\/app-review/);
   assert.ok(r.guide.meta.launch_unread); assert.match(r.guide.routes.at(-1).wait_note, /^Unknown/); assert.ok(r.guide.routes.at(-1).wait_unresearched);
   docs.close(); model.close();
+});
+
+test('a guessed address leads to real pages for both setup and review', async () => {
+  let kind = 'llms';
+  const site = http.createServer((q, s) => {
+    if (kind === 'llms' && q.url === '/llms.txt') return s.end('# Docs\n- [OAuth apps](/docs/oauth.md)\n- [App review process](/docs/distribute/review.md)\n- [Beta sharing](/docs/beta.md)\n- [Company news](/news)');
+    if (kind === 'map' && q.url === '/sitemap.xml') return s.end('<urlset><url><loc>https://x.com/docs/oauth</loc></url><url><loc>https://x.com/docs/submit</loc></url><url><loc>https://x.com/docs/api</loc></url></urlset>');
+    s.statusCode = 404; s.end('no');
+  }), p = await listen(site);
+  const got = await realPages(p + '/docs/guess', net); assert.deepEqual(got.map(l => l.label), ['OAuth apps', 'App review process', 'Beta sharing']); assert.equal(got[0].url, p + '/docs/oauth.md');
+  kind = 'map'; assert.deepEqual((await realPages(p + '/x', net)).map(l => l.url), ['https://x.com/docs/oauth', 'https://x.com/docs/submit', 'https://x.com/docs/api']);
+  kind = 'none'; assert.deepEqual(await realPages(p + '/x', net), []); site.close();
 });

@@ -75,3 +75,5 @@ The deployed agent wrote a guide in about 2 minutes on the smallest fallback mod
 - **Cause:** the agent read 3 setup pages and none about review, then reported not having looked as though it were a finding.
 - **Fix:** the agent is sent back if it has not opened a page about review or publishing, with any such links it skipped. If it still does not, the guide says the wait is unknown. Guides now say "no published figure found", never that a provider publishes none.
 - **Second bug found:** a badly formatted guide used up the single chance to be sent back for better evidence. Formatting errors no longer count.
+
+**Second Zoom run.** The agent invented page addresses and got at least four 404 errors before finding real pages. After a missing page it now receives real addresses from the site's own index (llms.txt, sitemap or home page), covering both setup and review. This is covered by a test and has not been confirmed on a live run yet.
