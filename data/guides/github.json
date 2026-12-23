@@ -21,7 +21,8 @@
       "primary": true,
       "evidence": [
         "c1",
-        "c5"
+        "c5",
+        "c8"
       ]
     },
     {
@@ -66,15 +67,17 @@
     {
       "phase": "build",
       "title": "Register the app",
-      "detail": "Go to Settings, Developer settings, OAuth apps, New OAuth App. Enter the name, homepage URL and authorization callback URL. These details are public, so leave internal URLs out.",
+      "detail": "Go to Settings, Developer settings, OAuth apps, New OAuth App. Enter the name, homepage URL and Redirect URI (GitHub's docs call it the authorization callback URL). Leave \"Allow wildcard matching\" off unless you control every subdomain and path it would match, because tokens can be sent to any of them. Leave \"Expire user access tokens\" on. These details are public, so leave internal URLs out.",
       "owner": "human",
       "minutes": 5,
       "url": "https://github.com/settings/applications/new",
       "done_when": "The app page shows a client ID.",
       "evidence": [
-        "c4"
-      ],
-      "url_unverified": true
+        "c4",
+        "c8",
+        "c9",
+        "c10"
+      ]
     },
     {
       "phase": "build",
@@ -128,7 +131,7 @@
     "console_url": "https://github.com/settings/applications/new",
     "authorize_url": "https://github.com/login/oauth/authorize",
     "token_url": "https://github.com/login/oauth/access_token",
-    "redirect_rules": "Up to 10 callback URLs per OAuth app.",
+    "redirect_rules": "Up to 10 redirect URIs per OAuth app. An http://localhost address was accepted. Wildcard matching is optional and off by default.",
     "token_lifetime": "Expiring tokens: 8 hours for access, 6 months without use for refresh. Required for apps registered from 5 January 2027.",
     "pkce": "Supported, S256 only",
     "scopes": [
@@ -246,6 +249,33 @@
       "source_url": "",
       "quote": "",
       "probe_id": ""
+    },
+    {
+      "id": "c8",
+      "text": "Registering an app gave a client ID straight away, with no review.",
+      "basis": "tested",
+      "source_url": "",
+      "quote": "",
+      "probe_id": "",
+      "how": "Seen while registering a real OAuth app by hand on 23 December 2026"
+    },
+    {
+      "id": "c9",
+      "text": "The form calls the callback field \"Redirect URI\" and offers wildcard matching, which is off by default.",
+      "basis": "tested",
+      "source_url": "",
+      "quote": "",
+      "probe_id": "",
+      "how": "Seen while registering a real OAuth app by hand on 23 December 2026"
+    },
+    {
+      "id": "c10",
+      "text": "\"Expire user access tokens\" is already ticked when you create an app.",
+      "basis": "tested",
+      "source_url": "",
+      "quote": "",
+      "probe_id": "",
+      "how": "Seen while registering a real OAuth app by hand on 23 December 2026"
     }
   ],
   "open_questions": [

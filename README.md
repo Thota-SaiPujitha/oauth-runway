@@ -49,7 +49,8 @@ See [docs/evidence.md](docs/evidence.md) for what was learned, corrected and lef
 
 - The exact wording of library quotes was confirmed on the live provider pages in a browser on 23 December 2026.
 - Tests cover the evidence checker, address safety and a full agent run against a scripted model that cites a made-up quote.
-- **Not done:** no provider app was registered and no approval was submitted. No library claim is marked "tested".
+- One real setup: a GitHub OAuth app was registered by hand while following the guide. It took about 1 minute and corrected the guide in three places.
+- **Not done:** no user was connected through that app, and no provider approval was submitted. Outside GitHub, library claims come from documentation, not testing.
 
 ## Limitations
 

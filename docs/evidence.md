@@ -27,7 +27,7 @@ Sample checks made on 23 December 2026 while researching the library.
 - Intuit's 20-day App Store average. It was seen only in a search excerpt, so the guide marks it "inferred".
 - Some Slack, LinkedIn and Gmail facts were read through a summarising tool. Each is labelled in the guide.
 - Links marked "not opened during research" and endpoint addresses under Settings that no claim covers.
-- Live endpoint checks were not run for the library. Use `npm run probe`.
+- Automated endpoint checks were not run for the library. Use `npm run probe`.
 
 ## First live run: Notion on Gemini's free tier, 23 December 2026
 
@@ -51,3 +51,14 @@ Problems found and fixed:
 - **No answer.** One run failed because Gemini did not answer the first request within 3 minutes. The agent now retries and moves to another free model.
 - **True but thin.** The next run published only 3 claims and left out the Marketplace route. Every quote was real, so the evidence check passed it. Thin guides are now sent back once for more research, labelled if they stay short, and never replace a fuller guide.
 - **First live-tested claim.** The run after that published 10 claims: 9 documented and 1 tested. The live check read OAuth metadata at mcp.notion.com, which lists a registration endpoint and PKCE S256. The guide first said clients "can register themselves". That went further than the test, because no registration was attempted, so the wording now says self-registration is advertised.
+
+## Setup attempt: registering a GitHub OAuth app by hand, 23 December 2026
+
+The app was registered while following the GitHub guide. The form took about 1 minute with the values ready, and GitHub issued a client ID straight away with no review. The test stopped there: no client secret was created and no user was connected.
+
+| What the form showed | What the guide said | Change |
+|---|---|---|
+| The field is called "Redirect URI" | "Authorization callback URL", as in GitHub's docs | Uses the name on the form, and mentions the other |
+| "Allow wildcard matching", with a security warning | Nothing | Added, with advice to leave it off |
+| "Expire user access tokens" is already ticked | That it could still be chosen, not that it is the default | Added |
+| Up to 10 redirect URIs | The same | None |
