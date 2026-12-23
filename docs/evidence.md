@@ -62,3 +62,16 @@ The app was registered while following the GitHub guide. The form took about 1 m
 | "Allow wildcard matching", with a security warning | Nothing | Added, with advice to leave it off |
 | "Expire user access tokens" is already ticked | That it could still be chosen, not that it is the default | Added |
 | Up to 10 redirect URIs | The same | None |
+
+## Zoom on the live site, 23 December 2026
+
+The deployed agent wrote a guide in about 2 minutes on the smallest fallback model. All 8 documented quotes were real, and 2 claims were downgraded because their quotes were not on the page. Comparing it with Zoom's own documentation still found serious gaps:
+
+| The guide | Zoom's documentation |
+|---|---|
+| "Zoom does not publish a specific review timeframe" | Wrong. A Zoom developer blog post from about 2022 gives a response within 5 business days |
+| Two routes: own account, or public review | A beta route exists for a limited number of outside users. Zoom must approve it and says it responds within 3 to 4 business days |
+
+- **Cause:** the agent read 3 setup pages and none about review, then reported not having looked as though it were a finding.
+- **Fix:** the agent is sent back if it has not opened a page about review or publishing, with any such links it skipped. If it still does not, the guide says the wait is unknown. Guides now say "no published figure found", never that a provider publishes none.
+- **Second bug found:** a badly formatted guide used up the single chance to be sent back for better evidence. Formatting errors no longer count.

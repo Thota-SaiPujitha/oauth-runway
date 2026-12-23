@@ -37,7 +37,7 @@ A provider OAuth app is a product's registration with a provider. It is created 
 
 1. **Routes on one time axis.** Each guide separates your own account, testers and any customer. Work and waiting are drawn separately, because work can be sped up and waiting cannot.
 2. **The code judges evidence, not the model.** A "documented" claim must quote a page fetched in that run, and the server checks that the words are there. A "tested" claim must point to a recorded live check. Failures go back to the agent once. If they still fail, they are downgraded in public.
-3. **No invented waits.** If a provider publishes no review time, the guide says so and shows an open-ended bar. Hands-on time is always labelled an estimate.
+3. **No invented waits.** A guide may only say it found no review time after the agent has opened a page about review or publishing. Otherwise the wait is shown as unknown. Hands-on time is always labelled an estimate.
 4. **Difficulty is a fixed rule** (`routeLevel` in `lib/schema.js`), so a live guide and a library guide can be compared.
 5. **Every step has an owner:** the agent, the developer, or the agent drafting and the developer submitting. "Copy brief for a coding agent" hands the guide over with instructions to stop before sign-in, legal terms and submissions.
 6. **"Do you need this at all?" comes first.** Guides show when Composio's directory lists a managed app.

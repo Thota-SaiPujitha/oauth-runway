@@ -7,7 +7,7 @@ import path from 'node:path';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'runway-'));
 const { isPrivateIp, checkUrl } = await import('../lib/net.js');
 const { htmlToText, fetchPage } = await import('../lib/page.js');
-const { quoteFound, checkClaim, urlKey } = await import('../lib/evidence.js');
+const { quoteFound, checkClaim, urlKey, readLaunchPage } = await import('../lib/evidence.js');
 const { validateGuide, routeLevel, toCalendarDays } = await import('../lib/schema.js');
 const { probeOAuth, attemptRegistration, siteName } = await import('../lib/probe.js');
 const { investigate, provider: pick } = await import('../lib/agent.js');
@@ -166,4 +166,20 @@ test('a full guide is reused, and a thinner rerun never replaces it', async () =
   next = thin; assert.match((await go({ query: 'gamma', refresh: true })).log, /earlier one was kept/); assert.equal(runs, 2);
   assert.equal((await (await fetch(url + '/api/guides/gamma')).json()).claims.length, full.claims.length);
   assert.equal((await go({ query: 'slack' })).slug, 'slack'); app.close();
+});
+
+test('no wait-time verdict without opening a review page, and bad formatting does not use up the research pass', async () => {
+  const P = o => new Map(Object.entries(o));
+  assert.ok(!readLaunchPage(P({ 'developers.zoom.us/docs/integrations/create': 'x', 'marketplace.zoom.us/docs': 'x', 'marketplace.zoom.us': 'x' })));
+  assert.ok(readLaunchPage(P({ 'developers.zoom.us/docs/distribute/app-review-process': 'x' }))); assert.ok(readLaunchPage(P({ 'support.x.com/a/123': 'The verification process can take weeks' })));
+  const docs = http.createServer((q, s) => { s.setHeader('content-type', 'text/html'); s.end('<p>' + 'Create an OAuth app. '.repeat(40) + '</p><a href="/distribute/app-review">App review</a>'); }), p = await listen(docs);
+  const g = structuredClone(lib.find(x => x.app === 'Gmail')); g.app = 'Delta'; g.claims.forEach(c => { c.basis = 'documented'; c.source_url = p + '/oauth'; c.quote = 'Create an OAuth app.'; });
+  g.routes.at(-1).wait_note = 'Delta does not publish a review time.'; const broken = structuredClone(g); delete broken.steps;
+  const T = (name, input) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'x' + Math.random(), name, input }] }), seen = [];
+  const script = [T('fetch_page', { url: p + '/oauth' }), T('publish_guide', broken), T('publish_guide', g), T('publish_guide', g)];
+  const model = http.createServer((q, s) => { let b = ''; q.on('data', d => b += d); q.on('end', () => { seen.push(JSON.parse(b)); s.end(JSON.stringify(script[seen.length - 1])); }); }), baseUrl = await listen(model);
+  const r = await investigate('delta', () => {}, { provider: 'anthropic', apiKey: 'k', baseUrl, net });
+  const back = JSON.stringify(seen[3].messages.at(-1)); assert.match(back, /have not opened any page about review/); assert.match(back, /distribute\/app-review/);
+  assert.ok(r.guide.meta.launch_unread); assert.match(r.guide.routes.at(-1).wait_note, /^Unknown/); assert.ok(r.guide.routes.at(-1).wait_unresearched);
+  docs.close(); model.close();
 });
