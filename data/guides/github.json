@@ -1,0 +1,267 @@
+{
+  "app": "GitHub",
+  "website": "https://github.com",
+  "headline": "Live in under an hour with no review. Handle expiring tokens from day one, because new apps lose the alternative on 5 January 2027.",
+  "oauth_support": "yes",
+  "routes": [
+    {
+      "name": "OAuth app",
+      "for_whom": "Any GitHub user, acting as themselves",
+      "gate": "none",
+      "hands_on_minutes": [
+        15,
+        45
+      ],
+      "wait_days": [
+        0,
+        0
+      ],
+      "wait_note": "Registration is self-serve.",
+      "limits": "Organisations with an application policy need an owner to approve your app. The repo scope is broad.",
+      "primary": true,
+      "evidence": [
+        "c1",
+        "c5"
+      ]
+    },
+    {
+      "name": "GitHub App",
+      "for_whom": "Users and organisations, on repositories they pick",
+      "gate": "none",
+      "hands_on_minutes": [
+        45,
+        120
+      ],
+      "wait_days": [
+        0,
+        0
+      ],
+      "wait_note": "Registration is self-serve.",
+      "limits": "More to build: installations, short-lived tokens and webhooks.",
+      "primary": false,
+      "evidence": [
+        "c6"
+      ]
+    }
+  ],
+  "before_you_start": [
+    "A GitHub account or an organisation you own",
+    "A public homepage URL",
+    "Your callback URL. Up to 10 are allowed, so add local, staging and production now",
+    "A decision: OAuth app or GitHub App"
+  ],
+  "steps": [
+    {
+      "phase": "build",
+      "title": "Decide between an OAuth app and a GitHub App",
+      "detail": "GitHub recommends GitHub Apps in most cases: finer permissions, chosen repositories, and they can act without a user. Pick an OAuth app when your agent acts only as the signed-in person or needs enterprise-level resources.",
+      "owner": "together",
+      "minutes": 10,
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+      "done_when": "You can say which repositories and actions the agent needs and which app type covers them.",
+      "evidence": [
+        "c6"
+      ]
+    },
+    {
+      "phase": "build",
+      "title": "Register the app",
+      "detail": "Go to Settings, Developer settings, OAuth apps, New OAuth App. Enter the name, homepage URL and authorization callback URL. These details are public, so leave internal URLs out.",
+      "owner": "human",
+      "minutes": 5,
+      "url": "https://github.com/settings/applications/new",
+      "done_when": "The app page shows a client ID.",
+      "evidence": [
+        "c4"
+      ],
+      "url_unverified": true
+    },
+    {
+      "phase": "build",
+      "title": "Store the client secret",
+      "detail": "Generate a client secret and put it straight into your secret store. An agent should read it from an environment variable and never see it in chat.",
+      "owner": "human",
+      "minutes": 3,
+      "url": "",
+      "done_when": "Your server starts with both values set.",
+      "evidence": []
+    },
+    {
+      "phase": "build",
+      "title": "Build the web flow with state and PKCE",
+      "detail": "Send users to the authorize URL with state, a code challenge and S256. Exchange the code within 10 minutes.",
+      "owner": "agent",
+      "minutes": 30,
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
+      "done_when": "A test user completes consent and your server holds a token.",
+      "evidence": [
+        "c3"
+      ]
+    },
+    {
+      "phase": "build",
+      "title": "Handle refresh tokens",
+      "detail": "Store the refresh token and rotate both on renewal. To test before your app requires it, request the offline_access scope for a single sign-in.",
+      "owner": "agent",
+      "minutes": 30,
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
+      "done_when": "A connection still works after the first token expires.",
+      "evidence": [
+        "c1",
+        "c2"
+      ]
+    },
+    {
+      "phase": "launch",
+      "title": "Prepare for organisation approval",
+      "detail": "Write a short note for organisation owners: what the agent reads, what it writes, and why it needs each scope. Users in restricted organisations will need it on their first day.",
+      "owner": "together",
+      "minutes": 20,
+      "url": "",
+      "done_when": "A user in a restricted organisation can request approval and an owner can grant it.",
+      "evidence": [
+        "c5"
+      ]
+    }
+  ],
+  "config": {
+    "console_url": "https://github.com/settings/applications/new",
+    "authorize_url": "https://github.com/login/oauth/authorize",
+    "token_url": "https://github.com/login/oauth/access_token",
+    "redirect_rules": "Up to 10 callback URLs per OAuth app.",
+    "token_lifetime": "Expiring tokens: 8 hours for access, 6 months without use for refresh. Required for apps registered from 5 January 2027.",
+    "pkce": "Supported, S256 only",
+    "scopes": [
+      {
+        "name": "public_repo",
+        "use": "Public repositories",
+        "gate": "none"
+      },
+      {
+        "name": "repo",
+        "use": "Code, issues and pull requests in private repositories",
+        "gate": "none, but organisation owners may object"
+      },
+      {
+        "name": "offline_access",
+        "use": "Get a refresh token for one sign-in",
+        "gate": "none"
+      }
+    ]
+  },
+  "blockers": [
+    {
+      "symptom": "Connections start failing about 8 hours after sign-in.",
+      "fix": "Your app has expiring tokens and is not refreshing them. Implement refresh, and save the new refresh token each time.",
+      "evidence": [
+        "c1",
+        "c2"
+      ]
+    },
+    {
+      "symptom": "A user connects but their organisation's repositories are missing.",
+      "fix": "The organisation restricts third-party apps. The user requests approval and an owner grants it. Show this in your connect screen.",
+      "evidence": [
+        "c5"
+      ]
+    },
+    {
+      "symptom": "A security reviewer rejects the repo scope.",
+      "fix": "OAuth apps cannot request finer access. Move to a GitHub App, which lets them choose repositories and permissions.",
+      "evidence": [
+        "c6"
+      ]
+    }
+  ],
+  "escalation": {
+    "where": "https://support.github.com",
+    "message": "Hi, our OAuth app [app name, client ID] is seeing [problem] for users in [organisation]. We request these scopes: [scopes]. Could you confirm whether an organisation policy or app limit is causing this?",
+    "where_unverified": true
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "Apps registered from 5 January 2027 support only expiring user tokens.",
+      "basis": "documented",
+      "source_url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app",
+      "quote": "will only support expiring user access tokens",
+      "probe_id": "",
+      "check": "quote_found",
+      "how": "Exact wording confirmed on the live page in a browser"
+    },
+    {
+      "id": "c2",
+      "text": "Expiring access tokens last 8 hours. Refresh tokens lapse after 6 months without use.",
+      "basis": "documented",
+      "source_url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read in GitHub's public docs repository"
+    },
+    {
+      "id": "c3",
+      "text": "PKCE is supported with S256 only, and authorization codes last 10 minutes.",
+      "basis": "documented",
+      "source_url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read in GitHub's public docs repository"
+    },
+    {
+      "id": "c4",
+      "text": "An OAuth app can have up to 10 callback URLs, and an account can own up to 100 OAuth apps.",
+      "basis": "documented",
+      "source_url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read on the live page in a browser"
+    },
+    {
+      "id": "c5",
+      "text": "When an organisation has an application policy, an owner must approve an OAuth app.",
+      "basis": "documented",
+      "source_url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read in GitHub's public docs repository"
+    },
+    {
+      "id": "c6",
+      "text": "GitHub prefers GitHub Apps for most uses because of finer permissions and short-lived tokens.",
+      "basis": "documented",
+      "source_url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read in GitHub's public docs repository"
+    },
+    {
+      "id": "c7",
+      "text": "No review step is described on the pages read.",
+      "basis": "inferred",
+      "source_url": "",
+      "quote": "",
+      "probe_id": ""
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "Is a GitHub Marketplace listing worth it for you?",
+      "how_to_resolve": "It is optional for connecting users and was not researched here. Check GitHub's Marketplace docs if you want distribution."
+    }
+  ],
+  "slug": "github",
+  "meta": {
+    "origin": "curated",
+    "generated_at": "2026-12-23T10:30:00Z",
+    "pages_read": [
+      "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app",
+      "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
+      "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps"
+    ]
+  }
+}

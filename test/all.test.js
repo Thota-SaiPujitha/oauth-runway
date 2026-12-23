@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'runway-'));
+const { isPrivateIp, checkUrl } = await import('../lib/net.js');
+const { htmlToText, fetchPage } = await import('../lib/page.js');
+const { quoteFound, checkClaim, urlKey } = await import('../lib/evidence.js');
+const { validateGuide, routeLevel } = await import('../lib/schema.js');
+const { probeOAuth, attemptRegistration } = await import('../lib/probe.js');
+const { investigate } = await import('../lib/agent.js');
+const { composioStatus } = await import('../lib/composio.js');
+const { createServer } = await import('../server.js');
+const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${s.address().port}`)));
+const lib = fs.readdirSync(new URL('../data/guides/', import.meta.url)).map(f => JSON.parse(fs.readFileSync(new URL('../data/guides/' + f, import.meta.url))));
+
+test('private addresses and odd URLs are refused', () => {
+  for (const ip of ['127.0.0.1', '10.1.1.1', '169.254.169.254', '192.168.1.1', '::1', 'fd00::1', '::ffff:127.0.0.1', '64:ff9b::7f00:1', '2002:7f00:1::']) assert.ok(isPrivateIp(ip), ip);
+  assert.ok(!isPrivateIp('140.82.112.3')); assert.ok(!isPrivateIp('2606:4700::1'));
+  for (const u of ['file:///etc/passwd', 'http://localhost/', 'http://2130706433/', 'http://[::1]/', 'https://a.com:8443/', 'https://u:p@a.com/']) assert.throws(() => checkUrl(u), undefined, u);
+});
+test('text in collapsed sections is read, scripts are not', () => {
+  const t = htmlToText('<div hidden>Tokens expire <b>seven days</b> after&nbsp;consent</div><script>secret()</script>');
+  assert.equal(t, 'Tokens expire seven days after consent');
+});
+test('quotes must really be on the page', () => {
+  assert.ok(quoteFound('“Review takes up to 10 weeks.”', 'Our review  takes up to\n10 weeks for new apps'));
+  assert.ok(!quoteFound('review takes 3 days', 'review takes up to 10 weeks')); assert.ok(!quoteFound('10 weeks', 'up to 10 weeks'));
+  const ctx = { pages: new Map([[urlKey('https://x.com/a/'), 'you need admin approval first']]), probes: new Map([['p1', { ok: true }]]) };
+  const c = { id: 'c1', basis: 'documented', source_url: 'https://www.x.com/a', quote: 'you need admin approval' };
+  assert.equal(checkClaim(c, ctx).basis, 'documented');
+  assert.equal(checkClaim({ ...c, source_url: 'https://x.com/never-read' }, ctx).basis, 'inferred');
+  assert.equal(checkClaim({ ...c, quote: 'no approval is needed' }, ctx).basis, 'inferred');
+  assert.equal(checkClaim({ ...c, basis: 'tested', probe_id: 'p1' }, ctx).basis, 'tested');
+  assert.equal(checkClaim({ ...c, basis: 'tested', probe_id: 'p9' }, ctx).basis, 'inferred');
+});
+test('library guides are valid, sourced and within the quote limit', () => {
+  assert.ok(lib.length >= 6);
+  for (const g of lib) {
+    assert.deepEqual(validateGuide(g), [], g.app);
+    for (const c of g.claims) { if (c.basis === 'documented') assert.ok(c.source_url, g.app + c.id); assert.ok(c.quote.split(' ').length < 15); }
+    const ids = new Set(g.claims.map(c => c.id)); for (const x of [...g.routes, ...g.steps, ...g.blockers]) for (const e of x.evidence) assert.ok(ids.has(e));
+  }
+});
+test('difficulty follows the rule', () => {
+  const r = (gate, h, w) => routeLevel({ gate, hands_on_minutes: h, wait_days: w });
+  assert.equal(r('none', [10, 60], [0, 0]), 'easy'); assert.equal(r('review', [10, 60], null), 'hard');
+  assert.equal(r('review', [10, 60], [3, 14]), 'moderate'); assert.equal(r('security_assessment', [10, 60], [0, 5]), 'hard');
+});
+test('Composio directory lookup', () => { assert.equal(composioStatus('https://www.notion.so/')?.toolkit, 'Notion'); assert.equal(composioStatus('Google Calendar')?.toolkit, 'Google Calendar'); assert.equal(composioStatus('Nonesuch'), null); });
+
+// A fake provider with docs, metadata and registration, and a scripted model that cheats once.
+let registered = 0;
+const provider = http.createServer((q, s) => {
+  const base = `http://${q.headers.host}`, j = (c, o) => { s.writeHead(c, { 'content-type': 'application/json' }); s.end(JSON.stringify(o)); };
+  if (q.url === '/docs') { s.writeHead(200, { 'content-type': 'text/html' }); return s.end(`<html><body><h1>OAuth apps</h1><p>${'Create an OAuth app in the console. '.repeat(15)}</p><details><p>App review takes up to five business days.</p></details><a href="/oauth/review">OAuth review</a></body></html>`); }
+  if (q.url === '/spa') { s.writeHead(200, { 'content-type': 'text/html' }); return s.end('<html><body><div id="root"></div></body></html>'); }
+  if (q.url === '/jump') { s.writeHead(302, { location: '/docs' }); return s.end(); }
+  if (q.url === '/.well-known/oauth-authorization-server') return j(200, { issuer: base, authorization_endpoint: base + '/a', token_endpoint: base + '/t', registration_endpoint: base + '/register', code_challenge_methods_supported: ['S256'] });
+  if (q.url === '/register' && q.method === 'POST') { registered++; return j(201, { client_id: 'SECRETID', client_secret: 'SECRETVALUE', registration_client_uri: base + '/register/1', registration_access_token: 'RAT' }); }
+  if (q.url === '/register/1' && q.method === 'DELETE') { s.writeHead(204); return s.end(); }
+  j(404, {});
+});
+const net = { allowPrivate: true };
+test('page reader follows redirects and flags script-rendered pages; registration never returns credentials', async () => {
+  const p = await listen(provider);
+  assert.match((await fetchPage(p + '/jump', net)).text, /five business days/); assert.match((await fetchPage(p + '/spa', net)).note, /JavaScript/);
+  await assert.rejects(fetchPage(p + '/docs'), /not allowed/);
+  const m = await probeOAuth({ host: p }, net); assert.equal(m.metadata.registration_endpoint, p + '/register');
+  const r = await attemptRegistration(m.metadata.registration_endpoint, net); assert.ok(r.ok && r.cleaned_up); assert.ok(!JSON.stringify(r).includes('SECRET')); provider.close();
+});
+
+test('full investigation: a made-up quote is sent back, then downgraded, and the guide is served', async () => {
+  const p = await listen(provider), before = registered, seen = [];
+  const g = structuredClone(lib.find(x => x.app === 'GitHub')); for (const k of ['slug', 'meta']) delete g[k];
+  g.app = 'Acme Docs'; g.website = p; g.steps[0].url = 'https://made-up.example/console';
+  g.claims = [
+    { id: 'c1', text: 'Review takes five days.', basis: 'documented', source_url: p + '/docs', quote: 'takes up to five business days', probe_id: '' },
+    { id: 'c2', text: 'No fee.', basis: 'documented', source_url: p + '/docs', quote: 'there is absolutely no fee', probe_id: '' },
+    { id: 'c3', text: 'Clients can self-register.', basis: 'tested', source_url: '', quote: '', probe_id: 'p1' }];
+  const T = (name, input) => ({ type: 'tool_use', id: 't' + Math.random(), name, input });
+  const script = [
+    { stop_reason: 'pause_turn', content: [{ type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'acme oauth' } }] },
+    { stop_reason: 'tool_use', content: [T('probe_oauth', { host: p }), T('fetch_page', { url: p + '/docs' }), T('attempt_registration', { registration_endpoint: p + '/register' })] },
+    { stop_reason: 'tool_use', content: [T('publish_guide', g)] }, { stop_reason: 'tool_use', content: [T('publish_guide', g)] }];
+  const model = http.createServer((q, s) => { let b = ''; q.on('data', d => b += d); q.on('end', () => { seen.push(JSON.parse(b)); s.setHeader('content-type', 'application/json'); s.end(JSON.stringify(script[seen.length - 1])); }); });
+  const baseUrl = await listen(model);
+  const app = createServer({ live: true, investigate: (q, emit) => investigate(q, emit, { apiKey: 'k', baseUrl, net, allowRegistration: false }) }), url = await listen(app);
+
+  const { id } = await (await fetch(url + '/api/investigations', { method: 'POST', body: JSON.stringify({ query: 'acme' }) })).json();
+  const ev = await (await fetch(`${url}/api/investigations/${id}/events`)).text();
+  assert.match(ev, /1 of 3 claims failed the evidence check/); assert.match(ev, /"type":"done","slug":"acme-docs"/);
+  assert.equal(seen.length, 4); assert.equal(registered, before, 'registration is off by default');
+  assert.equal(seen[1].messages.at(-1).role, 'assistant', 'paused turns are resumed unchanged');
+  const out = await (await fetch(url + '/api/guides/acme-docs')).json();
+  assert.deepEqual(out.claims.map(c => c.basis), ['documented', 'inferred', 'tested']); assert.equal(out.claims[1].quote, '');
+  assert.ok(out.steps[0].url_unverified); assert.equal(out.meta.sent_back, 1);
+  assert.match(await (await fetch(url + '/g/acme-docs.md')).text(), /# Acme Docs/);
+  for (const [u, c] of [['/g/slack', 200], ['/g/nope', 404], ['/api/guides/nope', 404], ['/..%2fserver.js', 404], ['/%2e%2e/package.json', 404]]) assert.equal((await fetch(url + u)).status, c, u);
+  assert.equal((await fetch(url + '/api/investigations', { method: 'POST', body: '{"query":""}' })).status, 400);
+  app.close(); model.close(); provider.close();
+});
+test('without a key the library works and live runs say why they are off', async () => {
+  const app = createServer({ live: false }), url = await listen(app);
+  assert.equal((await (await fetch(url + '/api/guides')).json()).guides.length, lib.length);
+  const r = await fetch(url + '/api/investigations', { method: 'POST', body: '{"query":"notion"}' }); assert.equal(r.status, 503); assert.match((await r.json()).error, /ANTHROPIC_API_KEY/); app.close();
+});

@@ -1,0 +1,264 @@
+{
+  "app": "Linear",
+  "website": "https://linear.app",
+  "headline": "Same day. Through Linear's MCP server an agent can register its own client, so there may be nothing for you to set up.",
+  "oauth_support": "yes",
+  "routes": [
+    {
+      "name": "MCP server, self-registered client",
+      "for_whom": "Anyone with a Linear account, through an MCP client",
+      "gate": "none",
+      "hands_on_minutes": [
+        5,
+        20
+      ],
+      "wait_days": [
+        0,
+        0
+      ],
+      "wait_note": "The client registers itself during the connect flow.",
+      "limits": "You get Linear's MCP tools, not the full GraphQL API.",
+      "primary": false,
+      "evidence": [
+        "c1"
+      ]
+    },
+    {
+      "name": "Your own OAuth app",
+      "for_whom": "Users of Linear workspaces, through the API",
+      "gate": "none",
+      "hands_on_minutes": [
+        20,
+        60
+      ],
+      "wait_days": [
+        0,
+        0
+      ],
+      "wait_note": "No review is mentioned in the developer docs.",
+      "limits": "Confirm how to open the app to other workspaces before launch. See Not established.",
+      "primary": true,
+      "evidence": [
+        "c2",
+        "c6"
+      ]
+    }
+  ],
+  "before_you_start": [
+    "A Linear workspace where you can create applications",
+    "Preferably a separate workspace just for the app",
+    "Your callback URL",
+    "A decision on whether the agent acts as the user or as itself"
+  ],
+  "steps": [
+    {
+      "phase": "build",
+      "title": "Try the MCP route first",
+      "detail": "Point an MCP client at https://mcp.linear.app/mcp. The setup flow uses OAuth 2.1 with dynamic client registration. If its tools cover your use case, stop here.",
+      "owner": "agent",
+      "minutes": 10,
+      "url": "https://linear.app/docs/mcp",
+      "done_when": "Your agent lists issues after one browser consent.",
+      "evidence": [
+        "c1"
+      ]
+    },
+    {
+      "phase": "build",
+      "title": "Create a workspace to own the app",
+      "detail": "Every admin of the owning workspace can manage the app, so Linear recommends a dedicated one.",
+      "owner": "human",
+      "minutes": 5,
+      "url": "https://linear.app/developers/oauth-2-0-authentication",
+      "done_when": "The new workspace has only the admins you trust.",
+      "evidence": [
+        "c2"
+      ]
+    },
+    {
+      "phase": "build",
+      "title": "Create the OAuth application",
+      "detail": "Open the new application page and enter the name and redirect callback URLs.",
+      "owner": "human",
+      "minutes": 5,
+      "url": "https://linear.app/settings/api/applications/new",
+      "done_when": "You have a client ID and secret.",
+      "evidence": [],
+      "url_unverified": true
+    },
+    {
+      "phase": "build",
+      "title": "Choose who the agent acts as",
+      "detail": "Add actor=app to the authorize URL if changes should appear as your agent. Leave it out to act as the user.",
+      "owner": "together",
+      "minutes": 5,
+      "url": "https://linear.app/developers/oauth-2-0-authentication",
+      "done_when": "A test comment shows the author you intended.",
+      "evidence": [
+        "c5"
+      ]
+    },
+    {
+      "phase": "build",
+      "title": "Build the flow with refresh",
+      "detail": "Request the smallest scopes (read is the default), use PKCE, and replace both tokens on refresh.",
+      "owner": "agent",
+      "minutes": 30,
+      "url": "https://linear.app/developers/oauth-2-0-authentication",
+      "done_when": "A connection still works after 24 hours.",
+      "evidence": [
+        "c3",
+        "c4"
+      ]
+    },
+    {
+      "phase": "launch",
+      "title": "Connect a workspace you do not own",
+      "detail": "Ask a friendly customer or use a second workspace. This is the check that shows whether the app is open to others.",
+      "owner": "human",
+      "minutes": 10,
+      "url": "",
+      "done_when": "A user outside your workspace completes consent.",
+      "evidence": [
+        "c6"
+      ]
+    }
+  ],
+  "config": {
+    "console_url": "https://linear.app/settings/api/applications/new",
+    "authorize_url": "https://linear.app/oauth/authorize",
+    "token_url": "",
+    "redirect_rules": "Must match a callback URL configured on the application.",
+    "token_lifetime": "24 hours for access by default. Each refresh token expires 30 days after it is issued, and API use does not extend it.",
+    "pkce": "Supported, plain or S256",
+    "scopes": [
+      {
+        "name": "read",
+        "use": "Default read access",
+        "gate": "none"
+      },
+      {
+        "name": "issues:create",
+        "use": "File issues without full write access",
+        "gate": "none"
+      },
+      {
+        "name": "comments:create",
+        "use": "Comment without full write access",
+        "gate": "none"
+      },
+      {
+        "name": "write",
+        "use": "Change workspace data",
+        "gate": "none"
+      }
+    ]
+  },
+  "blockers": [
+    {
+      "symptom": "Users who were away for a month have to reconnect.",
+      "fix": "Refresh tokens expire 30 days after issue regardless of API use. Run a scheduled refresh for idle connections.",
+      "evidence": [
+        "c4"
+      ]
+    },
+    {
+      "symptom": "A former colleague can still change your app.",
+      "fix": "Admins of the owning workspace have access. Move the app to a dedicated workspace.",
+      "evidence": [
+        "c2"
+      ]
+    },
+    {
+      "symptom": "Changes appear under the user's name.",
+      "fix": "Send them through consent again with actor=app.",
+      "evidence": [
+        "c5"
+      ]
+    }
+  ],
+  "escalation": {
+    "where": "https://linear.app/contact",
+    "message": "Hi, we are building [agent name] and want users in other Linear workspaces to connect through our OAuth app [app name]. Is there anything we need to enable or submit before external workspaces can authorize it?",
+    "where_unverified": true
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "Linear's hosted MCP server connects through OAuth 2.1 and lets clients register themselves.",
+      "basis": "documented",
+      "source_url": "https://linear.app/docs/mcp",
+      "quote": "OAuth 2.1 with dynamic client registration",
+      "probe_id": "",
+      "check": "quote_found",
+      "how": "Exact wording confirmed on the live page in a browser"
+    },
+    {
+      "id": "c2",
+      "text": "Admins of the workspace that owns an OAuth app can all access it.",
+      "basis": "documented",
+      "source_url": "https://linear.app/developers/oauth-2-0-authentication",
+      "quote": "each admin user will have access",
+      "probe_id": "",
+      "check": "quote_found",
+      "how": "Exact wording confirmed on the live page in a browser"
+    },
+    {
+      "id": "c3",
+      "text": "Access tokens last 24 hours by default.",
+      "basis": "documented",
+      "source_url": "https://linear.app/developers/oauth-2-0-authentication",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read on the live page in a browser"
+    },
+    {
+      "id": "c4",
+      "text": "Refresh tokens expire 30 days after issue.",
+      "basis": "documented",
+      "source_url": "https://linear.app/developers/oauth-2-0-authentication",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read on the live page in a browser"
+    },
+    {
+      "id": "c5",
+      "text": "With actor=app, created items belong to the application, not the user.",
+      "basis": "documented",
+      "source_url": "https://linear.app/developers/oauth-2-0-authentication",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read on the live page in a browser"
+    },
+    {
+      "id": "c6",
+      "text": "No review is required for external users.",
+      "basis": "inferred",
+      "source_url": "",
+      "quote": "",
+      "probe_id": ""
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "Does the app need a \"public\" setting before other workspaces can use it?",
+      "how_to_resolve": "The developer page read here does not say. Look for the option when creating the app, then test with a second workspace."
+    },
+    {
+      "question": "Does self-registration at mcp.linear.app succeed from a plain script?",
+      "how_to_resolve": "Linear's metadata URL disallows automated fetching by the tool used here. Run: npm run probe -- linear mcp.linear.app"
+    }
+  ],
+  "slug": "linear",
+  "meta": {
+    "origin": "curated",
+    "generated_at": "2026-12-23T10:30:00Z",
+    "pages_read": [
+      "https://linear.app/developers/oauth-2-0-authentication",
+      "https://linear.app/docs/mcp"
+    ]
+  }
+}

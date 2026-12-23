@@ -1,0 +1,252 @@
+{
+  "app": "LinkedIn",
+  "website": "https://www.linkedin.com",
+  "headline": "Sign-in and posting as the user are self-serve. Almost everything else needs LinkedIn's approval, with no published timeline.",
+  "oauth_support": "partial",
+  "routes": [
+    {
+      "name": "Sign-in and member posts",
+      "for_whom": "Any LinkedIn member",
+      "gate": "none",
+      "hands_on_minutes": [
+        30,
+        90
+      ],
+      "wait_days": [
+        0,
+        0
+      ],
+      "wait_note": "These permissions are added yourself in the portal.",
+      "limits": "Only profile, email and w_member_social. No inbox, no feed, no reading of connections.",
+      "primary": false,
+      "evidence": [
+        "c1"
+      ]
+    },
+    {
+      "name": "Marketing, Sales or Talent data",
+      "for_whom": "Customers of approved products",
+      "gate": "partner_approval",
+      "hands_on_minutes": [
+        240,
+        960
+      ],
+      "wait_days": null,
+      "wait_note": "LinkedIn gives no timeline on the pages read.",
+      "limits": "Approval is per programme and can be refused.",
+      "primary": true,
+      "evidence": [
+        "c2"
+      ]
+    }
+  ],
+  "before_you_start": [
+    "A LinkedIn developer application",
+    "An HTTPS callback URL",
+    "A clear answer to one question: does the agent do more than sign in and post for the user?",
+    "For partner access: company details and a specific business case"
+  ],
+  "steps": [
+    {
+      "phase": "build",
+      "title": "Check your feature list against the open permissions",
+      "detail": "Mark each feature as covered by profile, email or w_member_social, or not. If the core feature is not covered, settle that before writing code.",
+      "owner": "together",
+      "minutes": 15,
+      "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+      "done_when": "Every feature has a permission or is marked blocked.",
+      "evidence": [
+        "c1",
+        "c2"
+      ]
+    },
+    {
+      "phase": "build",
+      "title": "Create the app and add the open products",
+      "detail": "Create the app in the developer portal, add the sign-in and sharing products, and copy the credentials from the Auth tab.",
+      "owner": "human",
+      "minutes": 20,
+      "url": "https://www.linkedin.com/developers/apps",
+      "done_when": "The permissions you need appear on the app.",
+      "evidence": [
+        "c1"
+      ],
+      "url_unverified": true
+    },
+    {
+      "phase": "build",
+      "title": "Build the flow and plan for reconnecting",
+      "detail": "Use an absolute HTTPS redirect that matches exactly. Tokens last 60 days and most apps get no refresh token, so remind users before the deadline.",
+      "owner": "agent",
+      "minutes": 45,
+      "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow",
+      "done_when": "A user is asked to reconnect before the token expires.",
+      "evidence": [
+        "c3",
+        "c4"
+      ]
+    },
+    {
+      "phase": "launch",
+      "title": "Apply to the right programme",
+      "detail": "Marketing, Sales Navigator and Talent each have their own application. An agent can draft the use case. A person must submit it for the company.",
+      "owner": "together",
+      "minutes": 240,
+      "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+      "done_when": "You have a confirmation and a contact.",
+      "evidence": [
+        "c2"
+      ]
+    },
+    {
+      "phase": "launch",
+      "title": "Ship the self-serve part while you wait",
+      "detail": "Release sign-in and posting first, and keep partner features switched off until approval.",
+      "owner": "human",
+      "minutes": 30,
+      "url": "",
+      "done_when": "Users can connect today without any partner permission.",
+      "evidence": [
+        "c1"
+      ]
+    }
+  ],
+  "config": {
+    "console_url": "https://www.linkedin.com/developers/apps",
+    "authorize_url": "https://www.linkedin.com/oauth/v2/authorization",
+    "token_url": "https://www.linkedin.com/oauth/v2/accessToken",
+    "redirect_rules": "Absolute HTTPS URL, no #, query parameters ignored.",
+    "token_lifetime": "60 days. Refresh tokens go to a limited set of partners.",
+    "pkce": "Not researched here.",
+    "scopes": [
+      {
+        "name": "profile",
+        "use": "Name and photo",
+        "gate": "none"
+      },
+      {
+        "name": "email",
+        "use": "Email address",
+        "gate": "none"
+      },
+      {
+        "name": "w_member_social",
+        "use": "Post as the member",
+        "gate": "none"
+      },
+      {
+        "name": "r_compliance",
+        "use": "Compliance data",
+        "gate": "Closed to new requests"
+      }
+    ]
+  },
+  "blockers": [
+    {
+      "symptom": "Your scope is refused or missing in the portal.",
+      "fix": "It is not self-serve. Find its programme on the access page and apply, or cut the feature.",
+      "evidence": [
+        "c2"
+      ]
+    },
+    {
+      "symptom": "Every user drops off after two months.",
+      "fix": "Tokens expire at 60 days. Send a reconnect prompt about a week before.",
+      "evidence": [
+        "c3",
+        "c4"
+      ]
+    },
+    {
+      "symptom": "You planned to read messages or the feed.",
+      "fix": "The open permissions do not cover this. Do not replace it with scraping. Redesign around posting, or have the user paste the content.",
+      "evidence": [
+        "c1"
+      ]
+    }
+  ],
+  "escalation": {
+    "where": "https://developer.linkedin.com/support",
+    "message": "Hi, we are [company], building [product] for [customers]. We need [permission] so that a member can [specific action]. We store [data] for [period]. Which programme should we apply to, and what is the usual decision time?",
+    "where_unverified": true
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "profile, email and w_member_social are open to every developer.",
+      "basis": "documented",
+      "source_url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+      "quote": "available to all developers, and may be added via self-service",
+      "probe_id": "",
+      "check": "quote_found",
+      "how": "Exact wording confirmed on the live page in a browser"
+    },
+    {
+      "id": "c2",
+      "text": "Most other permissions and partner programmes need LinkedIn's explicit approval.",
+      "basis": "documented",
+      "source_url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read on the live page in a browser"
+    },
+    {
+      "id": "c3",
+      "text": "Access tokens last 60 days.",
+      "basis": "documented",
+      "source_url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read through a page-fetching tool that summarises; exact wording not confirmed"
+    },
+    {
+      "id": "c4",
+      "text": "Refresh tokens without user involvement are limited to certain partners.",
+      "basis": "documented",
+      "source_url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read through a page-fetching tool that summarises; exact wording not confirmed"
+    },
+    {
+      "id": "c5",
+      "text": "Compliance permissions are closed to new requests.",
+      "basis": "documented",
+      "source_url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read on the live page in a browser"
+    },
+    {
+      "id": "c6",
+      "text": "Endpoint addresses, console links and scope names under Settings that no other claim covers come from general knowledge, not from the pages read.",
+      "basis": "inferred",
+      "source_url": "",
+      "quote": "",
+      "probe_id": ""
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "Must the app be linked to a verified LinkedIn company page?",
+      "how_to_resolve": "Not covered on the pages read. The create-app form will show it. Have a page admin available."
+    },
+    {
+      "question": "How long does partner approval take, and how often is it refused?",
+      "how_to_resolve": "LinkedIn publishes neither. Ask when you apply and do not put a date on the roadmap."
+    }
+  ],
+  "slug": "linkedin",
+  "meta": {
+    "origin": "curated",
+    "generated_at": "2026-12-23T10:30:00Z",
+    "pages_read": [
+      "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+      "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow"
+    ]
+  }
+}

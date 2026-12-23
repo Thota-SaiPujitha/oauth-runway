@@ -1,0 +1,305 @@
+{
+  "app": "QuickBooks",
+  "website": "https://quickbooks.intuit.com",
+  "headline": "Sandbox in under an hour. Real companies need an approved questionnaire, and Intuit asks AI apps specific questions about model training, retention and unapproved writes.",
+  "oauth_support": "yes",
+  "routes": [
+    {
+      "name": "Sandbox",
+      "for_whom": "Test companies only",
+      "gate": "none",
+      "hands_on_minutes": [
+        20,
+        45
+      ],
+      "wait_days": [
+        0,
+        0
+      ],
+      "wait_note": "No wait.",
+      "limits": "Development keys do not work with real companies.",
+      "primary": false,
+      "evidence": [
+        "c2"
+      ]
+    },
+    {
+      "name": "Production, unlisted",
+      "for_whom": "Any QuickBooks Online company",
+      "gate": "self_serve_form",
+      "hands_on_minutes": [
+        120,
+        360
+      ],
+      "wait_days": null,
+      "wait_note": "Intuit gives no approval time on the pages read.",
+      "limits": "Reviewed again every year. Applies to private apps too.",
+      "primary": true,
+      "evidence": [
+        "c1",
+        "c3"
+      ]
+    },
+    {
+      "name": "QuickBooks App Store",
+      "for_whom": "Any company, plus a public listing",
+      "gate": "review",
+      "hands_on_minutes": [
+        960,
+        2400
+      ],
+      "wait_days": [
+        20,
+        30
+      ],
+      "wait_note": "An excerpt from Intuit's technical requirements gives an average of about 20 days for the technical review.",
+      "limits": "Optional. Adds technical and marketing requirements.",
+      "primary": false,
+      "evidence": [
+        "c8"
+      ]
+    }
+  ],
+  "before_you_start": [
+    "An Intuit developer account",
+    "Privacy policy and terms pages on your domain",
+    "Launch, disconnect and redirect URLs that work",
+    "Your AI provider's contract terms on training and retention, and its processing region",
+    "Someone who can answer legal and security questions for the company"
+  ],
+  "steps": [
+    {
+      "phase": "build",
+      "title": "Create the app and copy the development keys",
+      "detail": "In the developer portal, open My Hub, App dashboard, then your app's Keys and credentials. Choose Development.",
+      "owner": "human",
+      "minutes": 15,
+      "url": "https://developer.intuit.com/app/developer/dashboard",
+      "done_when": "Your server reads data from a sandbox company.",
+      "evidence": [
+        "c2"
+      ],
+      "url_unverified": true
+    },
+    {
+      "phase": "build",
+      "title": "Build the flow and keep the newest refresh token",
+      "detail": "Access tokens last 60 minutes. Save the refresh token from every response and read endpoints from Intuit's discovery document.",
+      "owner": "agent",
+      "minutes": 60,
+      "url": "https://developer.intuit.com/app/developer/qbo/docs/go-live/publish-app/platform-requirements",
+      "done_when": "The connection survives several refreshes in a row.",
+      "evidence": [
+        "c4"
+      ]
+    },
+    {
+      "phase": "build",
+      "title": "Make the agent ask before it writes",
+      "detail": "Intuit asks whether your agent can create, change or delete records without the user approving each action. Requiring approval, with a log, makes that answer simple.",
+      "owner": "agent",
+      "minutes": 90,
+      "url": "https://developer.intuit.com/app/developer/qbo/docs/go-live/publish-app/platform-requirements",
+      "done_when": "No write reaches QuickBooks without a recorded approval.",
+      "evidence": [
+        "c6"
+      ]
+    },
+    {
+      "phase": "launch",
+      "title": "Write down your AI data answers first",
+      "detail": "Record the model provider, processing region, training ban, retention period, storage location, encryption, and what is deleted when a customer disconnects.",
+      "owner": "together",
+      "minutes": 60,
+      "url": "https://developer.intuit.com/app/developer/qbo/docs/go-live/publish-app/platform-requirements",
+      "done_when": "One page answers each point, and legal agrees with it.",
+      "evidence": [
+        "c5",
+        "c7"
+      ]
+    },
+    {
+      "phase": "launch",
+      "title": "Complete the App Assessment Questionnaire",
+      "detail": "Select Production on the Keys and credentials page to open it. An agent can draft answers from your page of facts. A person must check and submit them, because they are statements by your company.",
+      "owner": "together",
+      "minutes": 90,
+      "url": "https://developer.intuit.com/app/developer/qbo/docs/get-started/get-client-id-and-client-secret",
+      "done_when": "The questionnaire shows as approved.",
+      "evidence": [
+        "c1",
+        "c3"
+      ]
+    },
+    {
+      "phase": "launch",
+      "title": "Switch to production keys",
+      "detail": "Production credentials appear only after approval. Swap keys and redirect URLs, then connect one real company.",
+      "owner": "human",
+      "minutes": 15,
+      "url": "https://developer.intuit.com/app/developer/qbo/docs/get-started/get-client-id-and-client-secret",
+      "done_when": "A real company connects and reads correctly.",
+      "evidence": [
+        "c3"
+      ]
+    }
+  ],
+  "config": {
+    "console_url": "https://developer.intuit.com/app/developer/dashboard",
+    "authorize_url": "",
+    "token_url": "",
+    "redirect_rules": "Must be active and working. Development and production are configured separately.",
+    "token_lifetime": "60 minutes for access. The refresh token changes, so always keep the latest.",
+    "pkce": "Not researched here.",
+    "scopes": [
+      {
+        "name": "com.intuit.quickbooks.accounting",
+        "use": "Read and write accounting data",
+        "gate": "Production questionnaire"
+      }
+    ]
+  },
+  "blockers": [
+    {
+      "symptom": "The Production tab shows a questionnaire instead of keys.",
+      "fix": "That is expected. Keys appear after approval.",
+      "evidence": [
+        "c3"
+      ]
+    },
+    {
+      "symptom": "The questionnaire asks about sending data to an AI model.",
+      "fix": "Answer from the page you prepared. If your model contract allows training on customer data, change the contract first, because Intuit forbids it.",
+      "evidence": [
+        "c5",
+        "c7"
+      ]
+    },
+    {
+      "symptom": "Connections break at random after a few days.",
+      "fix": "You are probably reusing an old refresh token. Save the newest one from every response.",
+      "evidence": [
+        "c4"
+      ]
+    },
+    {
+      "symptom": "You have had no reply.",
+      "fix": "Contact Intuit through its developer support page with your app name and submission date.",
+      "evidence": []
+    }
+  ],
+  "escalation": {
+    "where": "https://help.developer.intuit.com",
+    "message": "Hi, we submitted the App Assessment Questionnaire for [app name] on [date] and still see it as [status]. Do you need anything more from us, and is there an expected decision date? Our launch depends on production keys.",
+    "where_unverified": true
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "Production requirements apply to private, unlisted apps as well as App Store apps.",
+      "basis": "documented",
+      "source_url": "https://developer.intuit.com/app/developer/qbo/docs/go-live/publish-app/platform-requirements",
+      "quote": "This includes both private (i.e., unlisted) apps",
+      "probe_id": "",
+      "check": "quote_found",
+      "how": "Exact wording confirmed on the live page in a browser"
+    },
+    {
+      "id": "c2",
+      "text": "Development keys work only with sandbox companies.",
+      "basis": "documented",
+      "source_url": "https://developer.intuit.com/app/developer/qbo/docs/get-started/get-client-id-and-client-secret",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read on the live page in a browser"
+    },
+    {
+      "id": "c3",
+      "text": "Production keys are available only after the questionnaire is approved.",
+      "basis": "documented",
+      "source_url": "https://developer.intuit.com/app/developer/qbo/docs/get-started/get-client-id-and-client-secret",
+      "quote": "Production Key questionnaire and its approval",
+      "probe_id": "",
+      "check": "quote_found",
+      "how": "Exact wording confirmed on the live page in a browser"
+    },
+    {
+      "id": "c4",
+      "text": "Access tokens last 60 minutes, and the latest refresh token must always be kept.",
+      "basis": "documented",
+      "source_url": "https://developer.intuit.com/app/developer/qbo/docs/go-live/publish-app/platform-requirements",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read on the live page in a browser"
+    },
+    {
+      "id": "c5",
+      "text": "Customer data may not be used by you or your AI provider for training or product improvement.",
+      "basis": "documented",
+      "source_url": "https://developer.intuit.com/app/developer/qbo/docs/go-live/publish-app/platform-requirements",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read on the live page in a browser"
+    },
+    {
+      "id": "c6",
+      "text": "AI apps must disclose whether an agent can change records without approval for each action.",
+      "basis": "documented",
+      "source_url": "https://developer.intuit.com/app/developer/qbo/docs/go-live/publish-app/platform-requirements",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read on the live page in a browser"
+    },
+    {
+      "id": "c7",
+      "text": "AI apps must disclose provider, region, contract terms and how long data stays in memory or logs.",
+      "basis": "documented",
+      "source_url": "https://developer.intuit.com/app/developer/qbo/docs/go-live/publish-app/platform-requirements",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Read on the live page in a browser"
+    },
+    {
+      "id": "c8",
+      "text": "App Store technical review averages about 20 days.",
+      "basis": "inferred",
+      "source_url": "https://developer.intuit.com/app/developer/qbo/docs/go-live/publish-app/technical-requirements",
+      "quote": "",
+      "probe_id": "",
+      "check": "read",
+      "how": "Seen only in a search excerpt; the page itself was not opened"
+    },
+    {
+      "id": "c9",
+      "text": "Endpoint addresses, console links and scope names under Settings that no other claim covers come from general knowledge, not from the pages read.",
+      "basis": "inferred",
+      "source_url": "",
+      "quote": "",
+      "probe_id": ""
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "How long does questionnaire approval take?",
+      "how_to_resolve": "Intuit publishes no figure on the pages read. Submit early and ask support."
+    },
+    {
+      "question": "What does API usage cost at your volume?",
+      "how_to_resolve": "Pricing was not researched. Check Intuit's partner programme page before you commit."
+    }
+  ],
+  "slug": "quickbooks",
+  "meta": {
+    "origin": "curated",
+    "generated_at": "2026-12-23T10:30:00Z",
+    "pages_read": [
+      "https://developer.intuit.com/app/developer/qbo/docs/go-live/publish-app/platform-requirements",
+      "https://developer.intuit.com/app/developer/qbo/docs/get-started/get-client-id-and-client-secret"
+    ]
+  }
+}
