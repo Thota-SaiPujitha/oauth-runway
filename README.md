@@ -2,6 +2,8 @@
 
 How long until your users can connect? OAuth Runway tells someone building an AI agent how much work a provider's OAuth app takes, how long approval may take, what could block it, and what to do next. If an app is not in the library, an agent investigates it while you watch and publishes a guide with its own link.
 
+**Live site:** https://oauth-runway-hg9y.onrender.com (free hosting, so the first visit can take about a minute to wake up)
+
 ## Run it
 
 Needs Node 22.9 or newer. There are no dependencies to install.
