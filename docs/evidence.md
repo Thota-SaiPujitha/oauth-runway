@@ -28,3 +28,20 @@ Sample checks made on 23 December 2026 while researching the library.
 - Some Slack, LinkedIn and Gmail facts were read through a summarising tool. Each is labelled in the guide.
 - Links marked "not opened during research" and endpoint addresses under Settings that no claim covers.
 - Live endpoint checks were not run for the library. Use `npm run probe`.
+
+## First live run: Notion on Gemini's free tier, 23 December 2026
+
+The agent finished in about 2 minutes, paused at least once for the free quota, and published 12 claims. All 12 quotes matched the pages it read.
+
+The main claims were then compared with Notion's documentation through a separate page reader:
+
+| Claim in the guide | Result |
+|---|---|
+| Users in other workspaces can connect without review or listing | Supported |
+| The app must use the "Any workspace" installation scope | Supported. Notion also says this cannot be changed later |
+| Marketplace review takes 5 to 10 business days | Supported, but drawn wrongly (below) |
+
+Problems found and fixed:
+
+- **Business days shown as calendar days.** The note said "5 to 10 business days" while the chart used 5 to 10 days. A matching quote did not catch this, because the quote was right and the number derived from it was not. Code now converts it to 7 to 14.
+- **Live check on the wrong domain.** The agent checked notion.so, but the developer site is on notion.com. It now also checks the domain where it finds a product's docs. This fix has not been run live yet.

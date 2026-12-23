@@ -8,8 +8,8 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'runway-'));
 const { isPrivateIp, checkUrl } = await import('../lib/net.js');
 const { htmlToText, fetchPage } = await import('../lib/page.js');
 const { quoteFound, checkClaim, urlKey } = await import('../lib/evidence.js');
-const { validateGuide, routeLevel } = await import('../lib/schema.js');
-const { probeOAuth, attemptRegistration } = await import('../lib/probe.js');
+const { validateGuide, routeLevel, toCalendarDays } = await import('../lib/schema.js');
+const { probeOAuth, attemptRegistration, siteName } = await import('../lib/probe.js');
 const { investigate, provider: pick } = await import('../lib/agent.js');
 const { composioStatus } = await import('../lib/composio.js');
 const { createServer } = await import('../server.js');
@@ -129,4 +129,15 @@ test('the same investigation runs on Gemini: quota pause, model fallback, search
   assert.ok(events.some(e => e.type === 'wait')); assert.equal(main[1].contents[1].parts[0].thoughtSignature, 'SIG');
   assert.deepEqual(Object.keys(main[1].contents[2].parts[0].functionResponse).sort(), ['id', 'name', 'response']);
   docs.close(); api.close();
+});
+
+test('business days become calendar days, once', () => {
+  const r = (wait_days, wait_note) => toCalendarDays({ wait_days, wait_note, limits: '' }).wait_days;
+  assert.deepEqual(r([5, 10], 'Review takes 5 to 10 business days.'), [7, 14]); assert.deepEqual(r([5, 10], '5-10 business days'), [7, 14]);
+  assert.deepEqual(r([0, 10], 'Up to 10 business days'), [0, 14]); assert.deepEqual(r([7, 14], '5 to 10 business days'), [7, 14]);
+  assert.deepEqual(r([5, 10], '5 to 10 days'), [5, 10]); assert.equal(r(null, '5 business days'), null);
+});
+test('a product is recognised across domain endings', () => {
+  assert.equal(siteName('notion.so').name, siteName('developers.notion.com').name); assert.equal(siteName('developers.notion.com').base, 'notion.com');
+  assert.equal(siteName('https://api.shop.co.uk/x').base, 'shop.co.uk'); assert.notEqual(siteName('medium.com').name, siteName('notion.so').name);
 });
