@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { investigate } from './lib/agent.js';
+import { investigate, provider } from './lib/agent.js';
 import { getGuide, listGuides, saveLive } from './lib/store.js';
 import { toMarkdown, toBrief } from './lib/markdown.js';
 import { composioFacts } from './lib/composio.js';
@@ -16,7 +16,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 export function createServer(opts = {}) {
   const run = opts.investigate || investigate;
-  const live = () => opts.live ?? !!process.env.ANTHROPIC_API_KEY;
+  const live = () => opts.live ?? !!provider();
   const PER_IP = +(process.env.RUNS_PER_IP_HOUR || 6), PER_DAY = +(process.env.RUNS_PER_DAY || 40), AT_ONCE = 3;
   const jobs = new Map(), hits = new Map(); let day = '', dayCount = 0;
 
@@ -66,7 +66,7 @@ export function createServer(opts = {}) {
         return json(res, 200, { ...g, routes: g.routes.map(r => ({ ...r, level: routeLevel(r) })), brief: toBrief(g, origin) });
       }
       if (p === '/api/investigations' && req.method === 'POST') {
-        if (!live()) return json(res, 503, { error: 'Live investigation is off on this server because no ANTHROPIC_API_KEY is set. The library still works.' });
+        if (!live()) return json(res, 503, { error: 'Live investigation is off on this server because no GEMINI_API_KEY or ANTHROPIC_API_KEY is set. The library still works.' });
         let body; try { body = JSON.parse(await readBody(req)); } catch { return json(res, 400, { error: 'Send JSON with a "query".' }); }
         const q = String(body?.query ?? '').replace(/[\u0000-\u001f]/g, ' ').trim();
         if (q.length < 2 || q.length > 120) return json(res, 400, { error: 'Enter an app name or website, up to 120 characters.' });
@@ -109,5 +109,5 @@ export function createServer(opts = {}) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const port = process.env.PORT || 3000;
-  createServer().listen(port, () => console.log(`OAuth Runway on http://localhost:${port}  live investigations: ${process.env.ANTHROPIC_API_KEY ? 'on' : 'off (set ANTHROPIC_API_KEY)'}`));
+  createServer().listen(port, () => console.log(`OAuth Runway on http://localhost:${port}  live investigations: ${provider() ? `on (${provider()})` : 'off (set GEMINI_API_KEY or ANTHROPIC_API_KEY in .env)'}`));
 }

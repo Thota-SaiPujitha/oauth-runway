@@ -63,7 +63,7 @@ async function home() {
 }
 
 function live(id) {
-  const q = new URLSearchParams(location.search).get('q') || 'this app', K = { start: 'Start', search: 'Search', read: 'Read', test: 'Test', found: 'Found', miss: 'No luck', check: 'Check' };
+  const q = new URLSearchParams(location.search).get('q') || 'this app', K = { start: 'Start', search: 'Search', read: 'Read', test: 'Test', found: 'Found', miss: 'No luck', check: 'Check', wait: 'Waiting' };
   const log = h('ul', { class: 'log', 'aria-live': 'polite' }), end = h('div', { class: 'gap' });
   document.title = `Investigating ${q}`;
   mount(h('section', { class: 'top' }, h('h1', {}, `Investigating ${q}`), h('p', { class: 'lead' }, 'The agent reads official docs and checks live endpoints. Every quote it cites is matched against the page before the guide is published. You can leave this page open or come back to it.')), log, end);

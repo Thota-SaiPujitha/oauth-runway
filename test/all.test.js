@@ -10,7 +10,7 @@ const { htmlToText, fetchPage } = await import('../lib/page.js');
 const { quoteFound, checkClaim, urlKey } = await import('../lib/evidence.js');
 const { validateGuide, routeLevel } = await import('../lib/schema.js');
 const { probeOAuth, attemptRegistration } = await import('../lib/probe.js');
-const { investigate } = await import('../lib/agent.js');
+const { investigate, provider: pick } = await import('../lib/agent.js');
 const { composioStatus } = await import('../lib/composio.js');
 const { createServer } = await import('../server.js');
 const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${s.address().port}`)));
@@ -106,4 +106,27 @@ test('without a key the library works and live runs say why they are off', async
   const app = createServer({ live: false }), url = await listen(app);
   assert.equal((await (await fetch(url + '/api/guides')).json()).guides.length, lib.length);
   const r = await fetch(url + '/api/investigations', { method: 'POST', body: '{"query":"notion"}' }); assert.equal(r.status, 503); assert.match((await r.json()).error, /ANTHROPIC_API_KEY/); app.close();
+});
+
+test('the same investigation runs on Gemini: quota pause, model fallback, search, signatures, evidence check', async () => {
+  assert.equal(pick({ GEMINI_API_KEY: 'g' }), 'gemini'); assert.equal(pick({ GEMINI_API_KEY: 'g', ANTHROPIC_API_KEY: 'a' }), 'anthropic');
+  assert.equal(pick({ GEMINI_API_KEY: 'g', ANTHROPIC_API_KEY: 'a', LLM_PROVIDER: 'gemini' }), 'gemini'); assert.equal(pick({}), null);
+  const docs = http.createServer((q, s) => { s.setHeader('content-type', 'text/html'); s.end('<p>' + 'About OAuth apps. '.repeat(40) + 'App review takes up to five business days.</p>'); }), p = await listen(docs);
+  const g = structuredClone(lib.find(x => x.app === 'GitHub')); g.app = 'Beta App';
+  g.claims = [{ id: 'c1', text: 'Review: five days.', basis: 'documented', source_url: p + '/docs', quote: 'takes up to five business days', probe_id: '' }];
+  const fc = (name, args, extra) => ({ candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ functionCall: { name, args, id: 'n' + name }, thoughtSignature: 'SIG', ...extra }] } }] });
+  const script = [fc('web_search', { query: 'beta oauth' }), fc('fetch_page', { url: p + '/docs' }), fc('publish_guide', g)], main = []; let limited = 0;
+  const api = http.createServer((q, s) => { let b = ''; q.on('data', d => b += d); q.on('end', () => {
+    const body = JSON.parse(b), send = (c, o) => { s.writeHead(c, { 'content-type': 'application/json' }); s.end(JSON.stringify(o)); };
+    assert.equal(q.headers['x-goog-api-key'], 'k'); assert.ok(!q.url.includes('key='));
+    if (body.tools[0].google_search) return send(200, { candidates: [{ content: { parts: [{ text: 'See docs' }] }, groundingMetadata: { groundingChunks: [{ web: { uri: p + '/docs', title: 'Docs' } }] } }] });
+    if (q.url.includes('gemini-3.5-flash')) return send(404, { error: { message: 'not found' } });
+    if (!limited++) return send(429, { error: { details: [{ retryDelay: '3s' }] } });
+    main.push(body); send(200, script[main.length - 1]);
+  }); }), baseUrl = await listen(api), events = [];
+  const r = await investigate('beta', e => events.push(e), { provider: 'gemini', apiKey: 'k', baseUrl, net, waitScale: 0.001 });
+  assert.equal(r.status, 'published'); assert.equal(r.guide.meta.model, 'gemini-2.5-flash'); assert.equal(r.guide.claims[0].basis, 'documented');
+  assert.ok(events.some(e => e.type === 'wait')); assert.equal(main[1].contents[1].parts[0].thoughtSignature, 'SIG');
+  assert.deepEqual(Object.keys(main[1].contents[2].parts[0].functionResponse).sort(), ['id', 'name', 'response']);
+  docs.close(); api.close();
 });

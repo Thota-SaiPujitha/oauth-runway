@@ -7,14 +7,16 @@ How long until your users can connect? OAuth Runway tells someone building an AI
 Needs Node 22.9 or newer. There are no dependencies to install.
 
 ```bash
-cp .env.example .env     # add ANTHROPIC_API_KEY for live investigations
+cp .env.example .env     # add one key for live investigations
 npm start                # http://localhost:3000
 npm test
 ```
 
+Live investigations run on Gemini (`GEMINI_API_KEY`, which has a free tier) or Claude (`ANTHROPIC_API_KEY`). The evidence checks are the same for both.
+
 Without a key, the library works and live runs explain why they are off.
 
-**Deploy on Render:** push this folder to GitHub, choose New, then Blueprint, select the repo, and enter `ANTHROPIC_API_KEY`. Free hosts lose generated guides on restart unless you add the two Upstash variables in `.env.example`.
+**Deploy on Render:** push this folder to GitHub, choose New, then Blueprint, select the repo, and enter one of the two keys. Free hosts lose generated guides on restart unless you add the two Upstash variables in `.env.example`.
 
 | Command | What it does |
 |---|---|
@@ -53,6 +55,7 @@ See [docs/evidence.md](docs/evidence.md) for what was learned, corrected and lef
 
 - The agent cannot read docs that are drawn by JavaScript, Intuit's for example. It says so and records the gap. A headless browser is the obvious next step.
 - A matching quote proves the page says it, not that the agent understood it or that the provider follows it.
+- On Gemini's free tier, runs pause when a quota is reached and stop when the daily quota is gone. Google may use free-tier requests to improve its products. The agent only sends the submitted app name and public web pages.
 - Hands-on times are estimates, not measurements.
 - Running jobs live in memory, so a restart ends them. Rate limits are per server and basic.
 - The agent does not sign in anywhere. It cannot see console screens that appear only after login.
@@ -60,6 +63,6 @@ See [docs/evidence.md](docs/evidence.md) for what was learned, corrected and lef
 
 ## Layout
 
-`lib/agent.js` investigation loop, `lib/evidence.js` claim checker, `lib/probe.js` live OAuth checks, `lib/net.js` guarded fetching, `lib/schema.js` guide format and difficulty rule, `data/guides` library, `server.js` web server, `public` interface.
+`lib/agent.js` investigation loop, `lib/gemini.js` Gemini adapter, `lib/evidence.js` claim checker, `lib/probe.js` live OAuth checks, `lib/net.js` guarded fetching, `lib/schema.js` guide format and difficulty rule, `data/guides` library, `server.js` web server, `public` interface.
 
 Built with Claude as the coding and research agent.

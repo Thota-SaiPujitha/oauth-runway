@@ -2,11 +2,11 @@
 // npm run generate -- --batch apps.txt    one name per line; existing guides are skipped
 // Move a guide you have reviewed from data/live to data/guides to add it to the library.
 import fs from 'node:fs/promises';
-import { investigate } from '../lib/agent.js';
+import { investigate, provider } from '../lib/agent.js';
 import { getGuide, saveLive } from '../lib/store.js';
 import { slugify } from '../lib/schema.js';
 const args = process.argv.slice(2);
-if (!process.env.ANTHROPIC_API_KEY || !args.length) { console.error('Set ANTHROPIC_API_KEY in .env, then: npm run generate -- "App name"'); process.exit(1); }
+if (!provider() || !args.length) { console.error('Set GEMINI_API_KEY or ANTHROPIC_API_KEY in .env, then: npm run generate -- "App name"'); process.exit(1); }
 const batch = args[0] === '--batch';
 const names = batch ? (await fs.readFile(args[1], 'utf8')).split('\n').map(s => s.trim()).filter(Boolean) : [args.join(' ')];
 let failed = 0;
